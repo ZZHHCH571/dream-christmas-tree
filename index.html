@@ -2910,7 +2910,10 @@ window.XMAS_CONFIG = {
     }
 
     var resetDemoPhotosBtn = document.getElementById('resetDemoPhotosBtn');
-    if (resetDemoPhotosBtn && Array.isArray(window.XMAS_DEMO_PHOTOS) && window.XMAS_DEMO_PHOTOS.length > 0) {
+    function bindResetDemoBtn() {
+      if (!resetDemoPhotosBtn || resetDemoPhotosBtn.dataset.bound === '1') return;
+      if (!Array.isArray(window.XMAS_DEMO_PHOTOS) || !window.XMAS_DEMO_PHOTOS.length) return;
+      resetDemoPhotosBtn.dataset.bound = '1';
       resetDemoPhotosBtn.style.display = 'inline-block';
       resetDemoPhotosBtn.addEventListener('click', function () {
         cfg.PHOTOS = window.XMAS_DEMO_PHOTOS.slice(0, 6);
@@ -2919,6 +2922,57 @@ window.XMAS_CONFIG = {
         playMagicChime();
         showToast('已恢复 6 张默认示范照片', 2200);
       });
+    }
+    bindResetDemoBtn();
+
+    // 若用户只单独下载了 index.html（同目录无 demo-photos.js），自动从公开仓库 CDN 兜底拉取 6 张示范照
+    var DEMO_PHOTO_CDNS = [
+      'https://fastly.jsdelivr.net/gh/ZZHHCH571/dream-christmas-tree@main/demo-photos.js',
+      'https://cdn.jsdelivr.net/gh/ZZHHCH571/dream-christmas-tree@main/demo-photos.js',
+      'https://raw.githubusercontent.com/ZZHHCH571/dream-christmas-tree/main/demo-photos.js'
+    ];
+    function loadRemoteDemoPhotos(idx) {
+      if (cfg.GIFT_MODE || (Array.isArray(cfg.PHOTOS) && cfg.PHOTOS.some(Boolean))) return;
+      if (Array.isArray(window.XMAS_DEMO_PHOTOS) && window.XMAS_DEMO_PHOTOS.length > 0) {
+        cfg.PHOTOS = window.XMAS_DEMO_PHOTOS.slice(0, 6);
+        bindResetDemoBtn();
+        buildPolaroidCards();
+        if (editorModal.classList.contains('open')) renderPhotoGrid();
+        if (lightboxEl.classList.contains('open')) renderLightboxByIndex(currentLbIndex);
+        return;
+      }
+      if (idx >= DEMO_PHOTO_CDNS.length) return;
+      var s = document.createElement('script');
+      s.src = DEMO_PHOTO_CDNS[idx];
+      s.async = true;
+      var done = false;
+      var timer = setTimeout(function () {
+        if (!done) { done = true; loadRemoteDemoPhotos(idx + 1); }
+      }, 4000);
+      s.onload = function () {
+        if (!done) {
+          done = true;
+          clearTimeout(timer);
+          if (Array.isArray(window.XMAS_DEMO_PHOTOS) && window.XMAS_DEMO_PHOTOS.length > 0) {
+            if (!cfg.PHOTOS || !cfg.PHOTOS.some(Boolean)) {
+              cfg.PHOTOS = window.XMAS_DEMO_PHOTOS.slice(0, 6);
+              buildPolaroidCards();
+              if (editorModal.classList.contains('open')) renderPhotoGrid();
+              if (lightboxEl.classList.contains('open')) renderLightboxByIndex(currentLbIndex);
+            }
+            bindResetDemoBtn();
+          } else {
+            loadRemoteDemoPhotos(idx + 1);
+          }
+        }
+      };
+      s.onerror = function () {
+        if (!done) { done = true; clearTimeout(timer); loadRemoteDemoPhotos(idx + 1); }
+      };
+      document.head.appendChild(s);
+    }
+    if (!cfg.GIFT_MODE && (!cfg.PHOTOS || !cfg.PHOTOS.some(Boolean))) {
+      loadRemoteDemoPhotos(0);
     }
 
     document.getElementById('modalUploadAllBtn').addEventListener('click', function () {
@@ -2995,7 +3049,7 @@ window.XMAS_CONFIG = {
         var el = clone.querySelector(sel);
         if (el) el.className = '';
       });
-      clone.querySelectorAll('head script[src*="three"], #demo-photos-script').forEach(function (s) { s.remove(); });
+      clone.querySelectorAll('head script[src*="three"], #demo-photos-script, script[src*="demo-photos"]').forEach(function (s) { s.remove(); });
 
       var htmlDoc = '<!DOCTYPE html>\n' + clone.outerHTML;
       var blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
