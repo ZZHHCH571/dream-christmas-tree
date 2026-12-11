@@ -669,6 +669,35 @@ window.XMAS_CONFIG = {
     transform: scale(1.35);
   }
 
+  /* 轻盈 Toast 提示条 */
+  #toast {
+    position: fixed;
+    left: 50%;
+    top: calc(22px + env(safe-area-inset-top));
+    z-index: 60;
+    transform: translate(-50%, -14px);
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: rgba(14, 18, 19, 0.92);
+    border: 1px solid rgba(243, 207, 122, 0.45);
+    color: #fff8ea;
+    font-size: 12.5px;
+    letter-spacing: 0.06em;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    opacity: 0;
+    pointer-events: none;
+    max-width: min(90vw, 420px);
+    text-align: center;
+    line-height: 1.5;
+    transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
   /* 加载状态 */
   #loader {
     position: fixed;
@@ -712,19 +741,23 @@ window.XMAS_CONFIG = {
 
   @media (max-width: 520px) {
     .lightbox-stage {
-      flex-direction: column;
-      gap: 16px;
-    }
-    .lb-nav-row-mobile {
-      display: flex;
+      gap: 8px;
+      width: 100%;
+      justify-content: center;
     }
     .lb-nav-btn {
-      width: 34px;
-      height: 34px;
+      width: 32px;
+      height: 32px;
       font-size: 16px;
+      flex-shrink: 0;
     }
     .lightbox-polaroid {
-      width: min(82vw, 330px);
+      width: min(74vw, 300px);
+      padding: 12px 12px 20px;
+    }
+    .lightbox-caption {
+      font-size: 17px;
+      margin-top: 14px;
     }
   }
 </style>
@@ -732,6 +765,7 @@ window.XMAS_CONFIG = {
 
 <body>
   <div id="loader">正在点亮冬夜星光…</div>
+  <div id="toast" role="status" aria-live="polite"></div>
   <div id="canvas-wrap"></div>
   <div id="vignette"></div>
 
@@ -809,7 +843,10 @@ window.XMAS_CONFIG = {
       <div class="field">
         <div class="photo-bar">
           <label style="margin:0">拍立得照片（6 张，点击单张替换或批量上传）</label>
-          <button class="photo-mini-btn" id="modalUploadAllBtn" type="button">+ 批量选图</button>
+          <div style="display:flex;gap:6px">
+            <button class="photo-mini-btn" id="resetDemoPhotosBtn" type="button" style="display:none">恢复示范</button>
+            <button class="photo-mini-btn" id="modalUploadAllBtn" type="button">+ 批量选图</button>
+          </div>
         </div>
         <div class="photo-grid" id="photoGrid"></div>
       </div>
@@ -846,12 +883,13 @@ window.XMAS_CONFIG = {
 (function () {
   'use strict';
 
-  /* ==================== 1. 多源容灾加载 Three.js（UMD 全局脚本，确保本地 file:// 零跨域报错） ==================== */
+  /* ==================== 1. 多源容灾加载 Three.js（国内极速源优先，确保本地 file:// 零跨域报错） ==================== */
   var THREE_CDNS = [
-    'https://cdn.staticfile.net/three.js/r128/three.min.js',
+    'https://lib.baomitu.com/three.js/r128/three.min.js',
     'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
     'https://unpkg.com/three@0.128.0/build/three.min.js',
-    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
+    'https://cdn.staticfile.net/three.js/r128/three.min.js'
   ];
 
   function loadThree(idx, onReady) {
@@ -866,7 +904,7 @@ window.XMAS_CONFIG = {
     var done = false;
     var timer = setTimeout(function () {
       if (!done && !window.THREE) { done = true; loadThree(idx + 1, onReady); }
-    }, 4500);
+    }, 2800);
     s.onload = function () {
       if (!done && window.THREE) { done = true; clearTimeout(timer); onReady(); }
     };
@@ -1303,12 +1341,12 @@ window.XMAS_CONFIG = {
     coreMesh.position.y = TREE_BOTTOM + TREE_HEIGHT * 0.5;
     coreGroup.add(coreMesh);
 
-    // 树干底座（深木质感小树干，隐藏在礼盒与下垂松枝间更显真实）
+    // 深黑檀木细树干（柔和隐入底排松枝与礼盒之间，绝不突兀抢镜）
     var trunkMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.3, 0.42, 1.3, 14),
-      new THREE.MeshStandardMaterial({ color: 0x26160e, roughness: 0.9, metalness: 0.05 })
+      new THREE.CylinderGeometry(0.22, 0.30, 1.05, 14),
+      new THREE.MeshStandardMaterial({ color: 0x140b06, roughness: 0.96, metalness: 0.02 })
     );
-    trunkMesh.position.y = TREE_BOTTOM - 0.38;
+    trunkMesh.position.y = TREE_BOTTOM - 0.32;
     coreGroup.add(trunkMesh);
 
     /* ---------- 5.2 16,500 颗高定分层垂坠松针、枝梢霜雪与暖光灯海（层次丰盈通透） ---------- */
@@ -2431,6 +2469,18 @@ window.XMAS_CONFIG = {
     lightboxEl.addEventListener('click', function (e) {
       if (e.target === lightboxEl) lightboxEl.classList.remove('open');
     });
+    // 手机端支持在相册灯箱左右滑动切换照片
+    var lbTouchStartX = 0;
+    lightboxEl.addEventListener('touchstart', function (e) {
+      if (e.touches && e.touches.length === 1) lbTouchStartX = e.touches[0].clientX;
+    }, { passive: true });
+    lightboxEl.addEventListener('touchend', function (e) {
+      if (!e.changedTouches || e.changedTouches.length !== 1) return;
+      var deltaX = e.changedTouches[0].clientX - lbTouchStartX;
+      if (Math.abs(deltaX) > 42) {
+        renderLightboxByIndex(currentLbIndex + (deltaX < 0 ? 1 : -1));
+      }
+    }, { passive: true });
     window.addEventListener('keydown', function (e) {
       if (!lightboxEl.classList.contains('open')) return;
       if (e.key === 'ArrowLeft') renderLightboxByIndex(currentLbIndex - 1);
@@ -2550,6 +2600,30 @@ window.XMAS_CONFIG = {
       });
     }
 
+    var toastEl = document.getElementById('toast');
+    var toastTimer = null;
+    function showToast(msg, durationMs) {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        toastEl.classList.remove('show');
+      }, durationMs || 3600);
+    }
+
+    var resetDemoPhotosBtn = document.getElementById('resetDemoPhotosBtn');
+    if (resetDemoPhotosBtn && Array.isArray(window.XMAS_DEMO_PHOTOS) && window.XMAS_DEMO_PHOTOS.length > 0) {
+      resetDemoPhotosBtn.style.display = 'inline-block';
+      resetDemoPhotosBtn.addEventListener('click', function () {
+        cfg.PHOTOS = window.XMAS_DEMO_PHOTOS.slice(0, 6);
+        renderPhotoGrid();
+        buildPolaroidCards();
+        playMagicChime();
+        showToast('已恢复 6 张默认示范照片', 2200);
+      });
+    }
+
     document.getElementById('modalUploadAllBtn').addEventListener('click', function () {
       photoMultiInput.value = '';
       photoMultiInput.click();
@@ -2620,7 +2694,7 @@ window.XMAS_CONFIG = {
       if (gridClone) gridClone.innerHTML = '';
       var lbImgClone = clone.querySelector('#lightboxImgBox');
       if (lbImgClone) lbImgClone.innerHTML = '';
-      ['#intro', '#topbar', '#hud-bottom', '#loader', '#editor-modal', '#photo-lightbox', '#gesture-tip'].forEach(function (sel) {
+      ['#intro', '#topbar', '#hud-bottom', '#loader', '#editor-modal', '#photo-lightbox', '#gesture-tip', '#toast'].forEach(function (sel) {
         var el = clone.querySelector(sel);
         if (el) el.className = '';
       });
@@ -2637,6 +2711,14 @@ window.XMAS_CONFIG = {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       editorModal.classList.remove('open');
+
+      var isWeChat = /MicroMessenger/i.test(navigator.userAgent || '');
+      showToast(
+        isWeChat
+          ? '已生成专属礼盒！如微信内未弹出下载，请点右上角「在浏览器打开」或使用电脑导出'
+          : '专属礼盒已开始下载，可直接发送给微信好友打开',
+        isWeChat ? 5200 : 3400
+      );
     });
 
     // 鼠标 & 触控交互（旋转 / 缩放 / 点击拍立得看大图 / 悬停手型 / 双击切星河）
