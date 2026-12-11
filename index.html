@@ -2443,6 +2443,46 @@ window.XMAS_CONFIG = {
     var photoMultiInput = document.getElementById('photoMultiInput');
     var photoSingleInput = document.getElementById('photoSingleInput');
     var replacingSlotIdx = -1;
+    var cardTemplates = [];
+    var isNameComposing = false;
+
+    function escapeRegExp(str) {
+      return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function lineToTemplate(line, currentName) {
+      var s = String(line || '');
+      if (s.indexOf('{NAME}') !== -1) return s;
+      if (currentName) {
+        return s.replace(new RegExp(escapeRegExp(currentName), 'g'), '{NAME}');
+      }
+      return s;
+    }
+
+    function renderCardTemplates(templates, nameVal) {
+      return templates.map(function (tpl) {
+        return String(tpl || '').replace(/\{NAME\}/g, nameVal);
+      }).join('\n');
+    }
+
+    function syncCardsWithName() {
+      if (isNameComposing) return;
+      inputCards.value = renderCardTemplates(cardTemplates, inputName.value.trim());
+    }
+
+    inputName.addEventListener('compositionstart', function () { isNameComposing = true; });
+    inputName.addEventListener('compositionend', function () {
+      isNameComposing = false;
+      syncCardsWithName();
+    });
+    inputName.addEventListener('input', syncCardsWithName);
+
+    inputCards.addEventListener('input', function () {
+      var curName = inputName.value.trim();
+      cardTemplates = inputCards.value.split('\n').map(function (line) {
+        return lineToTemplate(line, curName);
+      });
+    });
 
     function renderPhotoGrid() {
       if (!photoGridEl) return;
@@ -2525,9 +2565,13 @@ window.XMAS_CONFIG = {
     });
 
     document.getElementById('editBtn').addEventListener('click', function () {
-      inputName.value = cfg.NAME || '';
+      var curName = cfg.NAME || '小美';
+      inputName.value = curName;
       inputBlessing.value = cfg.BLESSING || '';
-      inputCards.value = (cfg.CARDS || []).join('\n');
+      cardTemplates = (cfg.CARDS || []).map(function (line) {
+        return lineToTemplate(line, curName);
+      });
+      inputCards.value = renderCardTemplates(cardTemplates, curName);
       renderPhotoGrid();
       editorModal.classList.add('open');
     });
@@ -2541,7 +2585,8 @@ window.XMAS_CONFIG = {
     function saveEditorToConfig() {
       var newName = inputName.value.trim() || '小美';
       var newBlessing = inputBlessing.value.trim();
-      var newCards = inputCards.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+      var rawLines = inputCards.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+      var newCards = rawLines.map(function (line) { return lineToTemplate(line, newName); });
       cfg.NAME = newName;
       cfg.BLESSING = newBlessing;
       if (newCards.length) cfg.CARDS = newCards.slice(0, 6);
